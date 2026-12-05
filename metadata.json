@@ -1,0 +1,6 @@
+{
+  "name": "BaselineLab",
+  "description": "Biomechanical AI tennis coach combining frame-by-frame pose tracking, pro benchmark comparisons, and focused stroke correction cues.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

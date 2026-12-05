@@ -1,0 +1,263 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxItems) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= maxItems
+        && arr[0] is string
+        && arr[0].size() >= 1
+        && arr[0].size() <= 80;
+    }
+
+    // Validation blueprint for UserProfile (/users/{userId})
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'email',
+        'name',
+        'age',
+        'gender',
+        'courtSurface',
+        'referralSource',
+        'playingDuration',
+        'skillLevel',
+        'playFrequency',
+        'competitionLevel',
+        'mainGoal',
+        'improveFocus',
+        'targetAchievement',
+        'dominantHand',
+        'backhandStyle',
+        'playingStyle',
+        'biggestWeakness',
+        'trainingDaysPerWeek',
+        'injuries',
+        'practiceLocation',
+        'equipment',
+        'sessionDuration',
+        'completedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'email',
+        'name',
+        'age',
+        'gender',
+        'courtSurface',
+        'referralSource',
+        'playingDuration',
+        'skillLevel',
+        'playFrequency',
+        'competitionLevel',
+        'mainGoal',
+        'improveFocus',
+        'targetAchievement',
+        'dominantHand',
+        'backhandStyle',
+        'playingStyle',
+        'biggestWeakness',
+        'trainingDaysPerWeek',
+        'injuries',
+        'injuryOtherNote',
+        'practiceLocation',
+        'equipment',
+        'sessionDuration',
+        'completedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.uid == userId
+      && data.uid == request.auth.uid
+      && isNonEmptyString(data.email, 254)
+      && isNonEmptyString(data.name, 80)
+      && isNonEmptyString(data.age, 3)
+      && data.gender in ['Male', 'Female', 'Non-binary', 'Prefer not to say']
+      && data.courtSurface in ['Hard', 'Grass', 'Clay', 'Indoor / Carpet']
+      && isNonEmptyString(data.referralSource, 80)
+      && isNonEmptyString(data.playingDuration, 80)
+      && isNonEmptyString(data.skillLevel, 80)
+      && isNonEmptyString(data.playFrequency, 80)
+      && isNonEmptyString(data.competitionLevel, 80)
+      && isNonEmptyString(data.mainGoal, 100)
+      && isNonEmptyString(data.improveFocus, 80)
+      && isNonEmptyString(data.targetAchievement, 100)
+      && data.dominantHand in ['right', 'left']
+      && data.backhandStyle in ['two-handed', 'one-handed', 'unknown']
+      && isNonEmptyString(data.playingStyle, 80)
+      && isNonEmptyString(data.biggestWeakness, 80)
+      && isNonEmptyString(data.trainingDaysPerWeek, 40)
+      && isBoundedStringList(data.injuries, 10)
+      && (!data.keys().hasAny(['injuryOtherNote']) || (data.injuryOtherNote is string && data.injuryOtherNote.size() <= 240))
+      && isNonEmptyString(data.practiceLocation, 80)
+      && isBoundedStringList(data.equipment, 10)
+      && isNonEmptyString(data.sessionDuration, 40)
+      && isNonEmptyString(data.completedAt, 40)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint for StrokeSessionSummary (/users/{userId}/sessions/{sessionId})
+    function isValidSessionSummary(data, userId, sessionId) {
+      return data.keys().hasAll([
+        'id',
+        'userId',
+        'title',
+        'strokeType',
+        'dominantHand',
+        'phase',
+        'mediaKind',
+        'summary',
+        'clientCreatedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'userId',
+        'title',
+        'strokeType',
+        'dominantHand',
+        'phase',
+        'mediaKind',
+        'isBuiltInSample',
+        'summary',
+        'report',
+        'clientCreatedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == sessionId
+      && isValidId(data.userId)
+      && data.userId == userId
+      && data.userId == request.auth.uid
+      && isNonEmptyString(data.title, 100)
+      && data.strokeType in ['forehand', 'backhand', 'serve', 'volley']
+      && data.dominantHand in ['right', 'left']
+      && data.phase in ['before', 'retest']
+      && data.mediaKind in ['video', 'image']
+      && (!data.keys().hasAny(['isBuiltInSample']) || data.isBuiltInSample is bool)
+      && data.summary is map
+      && data.summary.keys().size() <= 20
+      && (!data.keys().hasAny(['report']) || (data.report is map && data.report.keys().size() <= 12))
+      && isNonEmptyString(data.clientCreatedAt, 40)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Owner-isolated PII UserProfile document
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'name',
+          'age',
+          'gender',
+          'courtSurface',
+          'referralSource',
+          'playingDuration',
+          'skillLevel',
+          'playFrequency',
+          'competitionLevel',
+          'mainGoal',
+          'improveFocus',
+          'targetAchievement',
+          'dominantHand',
+          'backhandStyle',
+          'playingStyle',
+          'biggestWeakness',
+          'trainingDaysPerWeek',
+          'injuries',
+          'injuryOtherNote',
+          'practiceLocation',
+          'equipment',
+          'sessionDuration',
+          'completedAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Owner-isolated stroke sessions subcollection (Master Gate synced to parent user doc)
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidSessionSummary(incoming(), userId, sessionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidSessionSummary(incoming(), userId, sessionId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['report', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'phase', 'strokeType', 'dominantHand', 'updatedAt'])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}

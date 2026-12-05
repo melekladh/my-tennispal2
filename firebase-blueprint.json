@@ -1,0 +1,293 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated tennis player onboarding profile and coaching preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "maxLength": 254
+        },
+        "name": {
+          "type": "string",
+          "description": "Player first name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "age": {
+          "type": "string",
+          "description": "Player age string.",
+          "minLength": 1,
+          "maxLength": 3
+        },
+        "gender": {
+          "type": "string",
+          "description": "Player gender selection.",
+          "enum": ["Male", "Female", "Non-binary", "Prefer not to say"]
+        },
+        "courtSurface": {
+          "type": "string",
+          "description": "Primary court surface.",
+          "enum": ["Hard", "Grass", "Clay", "Indoor / Carpet"]
+        },
+        "referralSource": {
+          "type": "string",
+          "description": "How the player discovered myTennisPal.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "playingDuration": {
+          "type": "string",
+          "description": "How long the player has played tennis.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "skillLevel": {
+          "type": "string",
+          "description": "Current tennis skill level.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "playFrequency": {
+          "type": "string",
+          "description": "Current weekly play frequency.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "competitionLevel": {
+          "type": "string",
+          "description": "Official competition background.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "mainGoal": {
+          "type": "string",
+          "description": "Primary tennis training goal.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "improveFocus": {
+          "type": "string",
+          "description": "Primary stroke or skill area to improve.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetAchievement": {
+          "type": "string",
+          "description": "Long-term target achievement.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "dominantHand": {
+          "type": "string",
+          "description": "Dominant playing hand.",
+          "enum": ["right", "left"]
+        },
+        "backhandStyle": {
+          "type": "string",
+          "description": "Preferred backhand technique.",
+          "enum": ["two-handed", "one-handed", "unknown"]
+        },
+        "playingStyle": {
+          "type": "string",
+          "description": "Self-described court playing style.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "biggestWeakness": {
+          "type": "string",
+          "description": "Current biggest weakness on court.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "trainingDaysPerWeek": {
+          "type": "string",
+          "description": "Dedicated training days per week.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "injuries": {
+          "type": "array",
+          "description": "Bounded list of current injuries or physical limitations (max 10)."
+        },
+        "injuryOtherNote": {
+          "type": "string",
+          "description": "Optional note for other injury details.",
+          "maxLength": 240
+        },
+        "practiceLocation": {
+          "type": "string",
+          "description": "Usual tennis practice venue.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "equipment": {
+          "type": "array",
+          "description": "Bounded list of available training equipment (max 10)."
+        },
+        "sessionDuration": {
+          "type": "string",
+          "description": "Time available per training session.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp when onboarding profile was saved.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "name",
+        "age",
+        "gender",
+        "courtSurface",
+        "referralSource",
+        "playingDuration",
+        "skillLevel",
+        "playFrequency",
+        "competitionLevel",
+        "mainGoal",
+        "improveFocus",
+        "targetAchievement",
+        "dominantHand",
+        "backhandStyle",
+        "playingStyle",
+        "biggestWeakness",
+        "trainingDaysPerWeek",
+        "injuries",
+        "practiceLocation",
+        "equipment",
+        "sessionDuration",
+        "completedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StrokeSessionSummary": {
+      "title": "StrokeSessionSummary",
+      "description": "Biomechanical summary and AI coaching report metadata for an analyzed tennis stroke.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique session identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable session title.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "strokeType": {
+          "type": "string",
+          "description": "Stroke category analyzed.",
+          "enum": ["forehand", "backhand", "serve", "volley"]
+        },
+        "dominantHand": {
+          "type": "string",
+          "description": "Player dominant hand.",
+          "enum": ["right", "left"]
+        },
+        "phase": {
+          "type": "string",
+          "description": "Baseline before or retest after.",
+          "enum": ["before", "retest"]
+        },
+        "mediaKind": {
+          "type": "string",
+          "description": "Source media type.",
+          "enum": ["video", "image"]
+        },
+        "isBuiltInSample": {
+          "type": "boolean",
+          "description": "Whether the session originated from a built-in court sample."
+        },
+        "summary": {
+          "type": "object",
+          "description": "Computed biomechanical stroke summary metrics."
+        },
+        "report": {
+          "type": "object",
+          "description": "Optional AI coaching diagnostic report."
+        },
+        "clientCreatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO client timestamp for display ordering.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "strokeType",
+        "dominantHand",
+        "phase",
+        "mediaKind",
+        "summary",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-isolated player onboarding profile document containing PII."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/StrokeSessionSummary"
+      },
+      "description": "Owner-only stroke analysis summaries and saved AI coaching reports."
+    }
+  }
+}
