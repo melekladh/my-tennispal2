@@ -732,10 +732,14 @@ export default function App() {
     setIsGeneratingReport(true);
     setReportError(null);
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+
     try {
       const res = await fetch('/api/coach/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           strokeType: activeSession.strokeType,
           dominantHand: activeSession.dominantHand,
@@ -748,7 +752,17 @@ export default function App() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: CoachingReport & { error?: string } = {} as CoachingReport & { error?: string };
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          res.ok
+            ? 'Received an unexpected response from the coaching server.'
+            : `Coaching server error (${res.status}). Check Render logs and GEMINI_API_KEY.`,
+        );
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Failed to generate AI coaching report.');
       }
@@ -764,8 +778,15 @@ export default function App() {
         phase: activeSession.phase,
       });
     } catch (err) {
-      setReportError(err instanceof Error ? err.message : 'Unable to generate coaching report.');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setReportError(
+          'Coaching request timed out. Please try again in a few seconds.',
+        );
+      } else {
+        setReportError(err instanceof Error ? err.message : 'Unable to generate coaching report.');
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setIsGeneratingReport(false);
     }
   };
@@ -786,10 +807,14 @@ export default function App() {
     setIsChatLoading(true);
     setChatError(null);
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+
     try {
       const res = await fetch('/api/coach/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           message: text,
           history: existing,
@@ -797,14 +822,20 @@ export default function App() {
           playerProfile: playerProfile ?? undefined,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { reply?: string; error?: string } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(`Coach server error (${res.status}). Please retry.`);
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Coach response failed.');
       }
       const assistantMsg: CoachChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
-        content: data.reply,
+        content: data.reply ?? '',
         timestamp: new Date().toISOString(),
       };
       setChatBySession((prev) => ({
@@ -815,8 +846,13 @@ export default function App() {
         strokeType: activeSession.strokeType,
       });
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Unable to reach AI coach.');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setChatError('Coach request timed out. Please try again.');
+      } else {
+        setChatError(err instanceof Error ? err.message : 'Unable to reach AI coach.');
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setIsChatLoading(false);
     }
   };

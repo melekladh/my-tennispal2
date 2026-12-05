@@ -3,7 +3,7 @@ import express, { type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { createPolar, webhooks, type Environment as PolarEnvironment } from '@polar-sh/sdk/2026-10';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -46,14 +46,18 @@ function isTransientServiceError(err: unknown): boolean {
   );
 }
 
+function isModelFallbackError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err);
+  return isTransientServiceError(err) || raw.includes('404') || raw.includes('NOT_FOUND');
+}
+
 async function generateWithRetry(
   ai: GoogleGenAI,
   params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>,
 ) {
-  const attempts: Array<{ model: string; delayMs: number }> = [
-    { model: 'gemini-4-hydrogen', delayMs: 0 },
-    { model: 'gemini-4-hydrogen', delayMs: 650 },
-    { model: 'gemini-3.1-flash-lite', delayMs: 900 },
+  const attempts: Array<{ model: string; thinkingLevel: ThinkingLevel; delayMs: number }> = [
+    { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW, delayMs: 0 },
+    { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL, delayMs: 400 },
   ];
 
   let lastErr: unknown;
@@ -65,10 +69,14 @@ async function generateWithRetry(
       return await ai.models.generateContent({
         ...params,
         model: attempt.model,
+        config: {
+          ...params.config,
+          thinkingConfig: { thinkingLevel: attempt.thinkingLevel },
+        },
       });
     } catch (err) {
       lastErr = err;
-      if (!isTransientServiceError(err)) {
+      if (!isModelFallbackError(err)) {
         throw err;
       }
     }

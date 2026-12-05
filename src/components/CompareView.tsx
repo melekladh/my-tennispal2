@@ -41,13 +41,24 @@ export const CompareView: React.FC<CompareViewProps> = ({
     if (!beforeSession || !afterSession) return;
     setIsEvaluating(true);
     setEvalError(null);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45000);
     try {
       const res = await fetch('/api/coach/compare', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({ beforeSession, afterSession }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: RetestComparisonReport & { error?: string } = {} as RetestComparisonReport & {
+        error?: string;
+      };
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(`Comparison server error (${res.status}). Please retry.`);
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Failed to evaluate retest.');
       }
@@ -58,8 +69,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
         status: data.cueRetentionStatus,
       });
     } catch (err) {
-      setEvalError(err instanceof Error ? err.message : 'Unable to evaluate retest.');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setEvalError('Retest evaluation timed out. Please try again.');
+      } else {
+        setEvalError(err instanceof Error ? err.message : 'Unable to evaluate retest.');
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setIsEvaluating(false);
     }
   };
