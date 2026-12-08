@@ -39,6 +39,7 @@ interface OnboardingFlowProps {
   onCancelEdit?: () => void;
   onSignInGoogle: () => Promise<User>;
   onSaveProfile: (profile: PlayerProfile, user: User) => Promise<void>;
+  onAccountCreated?: () => void;
   // Polar billing props
   polarConfig?: PolarPublicConfig | null;
   subscriptionStatus?: PolarSubscriptionStatus | null;
@@ -294,6 +295,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   onCancelEdit,
   onSignInGoogle,
   onSaveProfile,
+  onAccountCreated,
   polarConfig,
   subscriptionStatus,
   onStartCheckout,
@@ -588,6 +590,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     setAuthError(null);
     setIsSubmittingAccount(true);
     try {
+      onAccountCreated?.();
       const signedInUser = await onSignInGoogle();
       const profile = buildProfile();
       await onSaveProfile(profile, signedInUser);

@@ -142,9 +142,10 @@ export default function App() {
   // Firebase Auth & Firestore Onboarding Gate State
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const [hasCompletedVideoGate, setHasCompletedVideoGate] = useState(false);
   const [hasSeenPaywall, setHasSeenPaywall] = useState(false);
+  const [forcePaywallGate, setForcePaywallGate] = useState(false);
+  const forcePaywallRef = useRef(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isViewingProfile, setIsViewingProfile] = useState(false);
 
@@ -212,6 +213,8 @@ export default function App() {
       if (next.isPro) {
         setPaywallSeenFlag(auth.currentUser.uid);
         setHasSeenPaywall(true);
+        forcePaywallRef.current = false;
+        setForcePaywallGate(false);
       }
       return next;
     } catch {
@@ -262,16 +265,16 @@ export default function App() {
       if (!user) {
         setHasCompletedVideoGate(false);
         setHasSeenPaywall(false);
+        forcePaywallRef.current = false;
+        setForcePaywallGate(false);
         setSubscriptionStatus(null);
-        setIsLoadingProfile(false);
         setAuthReady(true);
         return;
       }
 
-      setIsLoadingProfile(true);
       try {
         const remoteProfile = await loadUserProfile(user.uid);
-        if (remoteProfile) {
+        if (remoteProfile && !forcePaywallRef.current) {
           setPlayerProfile(remoteProfile);
           setStrokeType(mapImproveFocusToStroke(remoteProfile.improveFocus));
           setDominantHand(remoteProfile.dominantHand);
@@ -286,10 +289,13 @@ export default function App() {
           hasVideoGateFlag(user.uid) ||
           loadStoredSessions().some((s) => !s.isBuiltInSample);
         setHasCompletedVideoGate(alreadyUploaded);
-        setHasSeenPaywall(alreadyUploaded || hasPaywallSeenFlag(user.uid));
+        if (forcePaywallRef.current) {
+          setHasSeenPaywall(false);
+        } else {
+          setHasSeenPaywall(alreadyUploaded || hasPaywallSeenFlag(user.uid));
+        }
         void refreshSubscription();
       } finally {
-        setIsLoadingProfile(false);
         setAuthReady(true);
       }
     });
@@ -885,8 +891,16 @@ export default function App() {
     if (currentUser) {
       setPaywallSeenFlag(currentUser.uid);
     }
+    forcePaywallRef.current = false;
+    setForcePaywallGate(false);
     setHasSeenPaywall(true);
   }, [currentUser]);
+
+  const handleOnboardingAccountCreated = useCallback(() => {
+    forcePaywallRef.current = true;
+    setForcePaywallGate(true);
+    setHasSeenPaywall(false);
+  }, []);
 
   const handleSignOut = async () => {
     stopWebcam();
@@ -894,6 +908,8 @@ export default function App() {
     setPlayerProfile(null);
     setHasCompletedVideoGate(false);
     setHasSeenPaywall(false);
+    forcePaywallRef.current = false;
+    setForcePaywallGate(false);
     setSubscriptionStatus(null);
     setIsEditingProfile(false);
     try {
@@ -903,8 +919,8 @@ export default function App() {
     }
   };
 
-  // Loading gate while verifying Firebase Auth & Profile
-  if (!authReady || isLoadingProfile) {
+  // Loading gate while verifying initial Firebase Auth state
+  if (!authReady) {
     return (
       <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-6">
         <div className="text-center space-y-2">
@@ -918,17 +934,20 @@ export default function App() {
   }
 
   // Sequential Gate: 1-by-1 Questions -> Account Creation -> Polar Paywall -> Upload Video
+  const showForcedPaywall = forcePaywallGate && !subscriptionStatus?.isPro;
   const needsOnboardingGate =
-    !currentUser || !playerProfile || !hasCompletedVideoGate || isEditingProfile;
+    !currentUser || !playerProfile || !hasCompletedVideoGate || isEditingProfile || showForcedPaywall;
 
   if (needsOnboardingGate) {
     const gateStage = isEditingProfile
       ? 'questions'
-      : !currentUser || !playerProfile
-        ? 'questions'
-        : !hasSeenPaywall && !subscriptionStatus?.isPro
-          ? 'paywall'
-          : 'upload';
+      : showForcedPaywall && currentUser && playerProfile
+        ? 'paywall'
+        : !currentUser || !playerProfile
+          ? 'questions'
+          : !hasSeenPaywall && !subscriptionStatus?.isPro
+            ? 'paywall'
+            : 'upload';
 
     return (
       <OnboardingFlow
@@ -939,6 +958,7 @@ export default function App() {
         onCancelEdit={() => setIsEditingProfile(false)}
         onSignInGoogle={signInWithGoogle}
         onSaveProfile={handleSaveProfile}
+        onAccountCreated={handleOnboardingAccountCreated}
         polarConfig={polarConfig}
         subscriptionStatus={subscriptionStatus}
         onStartCheckout={handleStartPolarCheckout}
@@ -976,6 +996,12 @@ export default function App() {
 
       <TopBar
         activeTab={activeTab}
+        isPro={Boolean(subscriptionStatus?.isPro)}
+        onOpenUpgrade={() => {
+          stopWebcam();
+          forcePaywallRef.current = true;
+          setForcePaywallGate(true);
+        }}
         onSelectTab={(tab) => {
           if (tab !== 'analyze') stopWebcam();
           setIsViewingProfile(false);
