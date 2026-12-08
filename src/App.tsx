@@ -12,6 +12,7 @@ import { DrillsView } from './components/DrillsView';
 import { HistoryView } from './components/HistoryView';
 import { ProfileView } from './components/ProfileView';
 import { OnboardingFlow } from './components/OnboardingFlow';
+import { PaywallScreen } from './components/PaywallScreen';
 import { SAMPLE_PRESETS, type SamplePreset } from './data/samplesAndDrills';
 import { analyzeImageElement, analyzeVideoElement } from './lib/poseEngine';
 import { deleteVideoBlob, loadVideoBlobUrl, saveVideoBlob } from './lib/videoStorage';
@@ -145,6 +146,7 @@ export default function App() {
   const [hasCompletedVideoGate, setHasCompletedVideoGate] = useState(false);
   const [hasSeenPaywall, setHasSeenPaywall] = useState(false);
   const [forcePaywallGate, setForcePaywallGate] = useState(false);
+  const [isViewingPaywall, setIsViewingPaywall] = useState(false);
   const forcePaywallRef = useRef(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isViewingProfile, setIsViewingProfile] = useState(false);
@@ -215,6 +217,7 @@ export default function App() {
         setHasSeenPaywall(true);
         forcePaywallRef.current = false;
         setForcePaywallGate(false);
+        setIsViewingPaywall(false);
       }
       return next;
     } catch {
@@ -983,6 +986,20 @@ export default function App() {
     );
   }
 
+  if (isViewingPaywall && !subscriptionStatus?.isPro) {
+    return (
+      <PaywallScreen
+        polarConfig={polarConfig}
+        subscriptionStatus={subscriptionStatus}
+        onStartCheckout={handleStartPolarCheckout}
+        onRefreshSubscription={refreshSubscription}
+        onClose={() => setIsViewingPaywall(false)}
+        closeLabel="Back to Studio"
+        showBrandHeader
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <input
@@ -999,8 +1016,7 @@ export default function App() {
         isPro={Boolean(subscriptionStatus?.isPro)}
         onOpenUpgrade={() => {
           stopWebcam();
-          forcePaywallRef.current = true;
-          setForcePaywallGate(true);
+          setIsViewingPaywall(true);
         }}
         onSelectTab={(tab) => {
           if (tab !== 'analyze') stopWebcam();

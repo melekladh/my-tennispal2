@@ -44,9 +44,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setIsLoadingCheckout(true);
     try {
       const res = await onStartCheckout(selectedPlan);
+      let isInIframe = false;
+      try {
+        isInIframe = window.self !== window.top;
+      } catch {
+        isInIframe = true;
+      }
+      if (!isInIframe) {
+        window.location.assign(res.checkoutUrl);
+        return;
+      }
       setCheckoutUrl(res.checkoutUrl);
     } catch (err) {
-      setBillingMessage(err instanceof Error ? err.message : 'Unable to create Polar checkout.');
+      setBillingMessage(err instanceof Error ? err.message : 'Unable to create checkout.');
     } finally {
       setIsLoadingCheckout(false);
     }
@@ -57,9 +67,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setIsLoadingPortal(true);
     try {
       const res = await onOpenPortal();
+      let isInIframe = false;
+      try {
+        isInIframe = window.self !== window.top;
+      } catch {
+        isInIframe = true;
+      }
+      if (!isInIframe) {
+        window.location.assign(res.portalUrl);
+        return;
+      }
       setPortalUrl(res.portalUrl);
     } catch (err) {
-      setBillingMessage(err instanceof Error ? err.message : 'Unable to load Polar billing portal.');
+      setBillingMessage(err instanceof Error ? err.message : 'Unable to load billing portal.');
     } finally {
       setIsLoadingPortal(false);
     }
