@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, CheckCircle2, Target } from 'lucide-react';
 import type { RetestComparisonReport, StrokeSession } from '../types/tennis';
 import { trackEvent } from '../lib/analytics';
+import { getAuthHeaders } from '../lib/polar';
 
 interface CompareViewProps {
   sessions: StrokeSession[];
@@ -44,9 +45,10 @@ export const CompareView: React.FC<CompareViewProps> = ({
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 45000);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch('/api/coach/compare', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         signal: controller.signal,
         body: JSON.stringify({ beforeSession, afterSession }),
       });

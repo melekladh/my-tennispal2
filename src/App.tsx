@@ -22,6 +22,7 @@ import {
   createPolarPortalSession,
   fetchPolarConfig,
   fetchSubscriptionStatus,
+  getAuthHeaders,
   verifyPolarCheckout,
   type PolarPlanTier,
   type PolarPublicConfig,
@@ -51,7 +52,6 @@ import type {
 const STORAGE_KEY = 'baselinelab_sessions_v1';
 const PROFILE_STORAGE_KEY = 'mytennispal_profile_v2';
 const VIDEO_GATE_PREFIX = 'mytennispal_video_gate_';
-const PAYWALL_SEEN_PREFIX = 'mytennispal_paywall_seen_';
 
 function mapImproveFocusToStroke(focus?: string): StrokeType {
   const lower = (focus ?? '').toLowerCase();
@@ -119,19 +119,11 @@ function setVideoGateFlag(uid: string) {
   }
 }
 
-function hasPaywallSeenFlag(uid: string): boolean {
+function hasInitialCheckoutRedirect(): boolean {
   try {
-    return localStorage.getItem(`${PAYWALL_SEEN_PREFIX}${uid}`) === '1';
+    return Boolean(new URLSearchParams(window.location.search).get('checkout_id'));
   } catch {
     return false;
-  }
-}
-
-function setPaywallSeenFlag(uid: string) {
-  try {
-    localStorage.setItem(`${PAYWALL_SEEN_PREFIX}${uid}`, '1');
-  } catch {
-    // Ignore
   }
 }
 
@@ -144,10 +136,9 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [hasCompletedVideoGate, setHasCompletedVideoGate] = useState(false);
-  const [hasSeenPaywall, setHasSeenPaywall] = useState(false);
-  const [forcePaywallGate, setForcePaywallGate] = useState(false);
-  const [isViewingPaywall, setIsViewingPaywall] = useState(false);
-  const forcePaywallRef = useRef(false);
+  const [subscriptionResolved, setSubscriptionResolved] = useState(false);
+  const [isVerifyingCheckout, setIsVerifyingCheckout] = useState(hasInitialCheckoutRedirect);
+  const isCreatingOnboardingAccountRef = useRef(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isViewingProfile, setIsViewingProfile] = useState(false);
 
@@ -207,20 +198,16 @@ export default function App() {
   const refreshSubscription = useCallback(async (): Promise<PolarSubscriptionStatus | null> => {
     if (!auth.currentUser) {
       setSubscriptionStatus(null);
+      setSubscriptionResolved(false);
       return null;
     }
     try {
       const next = await fetchSubscriptionStatus();
       setSubscriptionStatus(next);
-      if (next.isPro) {
-        setPaywallSeenFlag(auth.currentUser.uid);
-        setHasSeenPaywall(true);
-        forcePaywallRef.current = false;
-        setForcePaywallGate(false);
-        setIsViewingPaywall(false);
-      }
+      setSubscriptionResolved(true);
       return next;
     } catch {
+      setSubscriptionResolved(true);
       return null;
     }
   }, []);
@@ -238,17 +225,24 @@ export default function App() {
 
   // Verify ?checkout_id=... when returning directly from Polar Checkout redirect
   useEffect(() => {
-    if (!authReady || !currentUser) return;
+    if (!authReady) return;
     const params = new URLSearchParams(window.location.search);
     const checkoutId = params.get('checkout_id');
-    if (!checkoutId) return;
+    if (!checkoutId) {
+      setIsVerifyingCheckout(false);
+      return;
+    }
+    if (!currentUser) {
+      setIsVerifyingCheckout(false);
+      return;
+    }
 
+    setIsVerifyingCheckout(true);
     void verifyPolarCheckout(checkoutId)
       .then((res) => {
         setSubscriptionStatus(res.subscription);
+        setSubscriptionResolved(true);
         if (res.verified || res.subscription.isPro) {
-          setPaywallSeenFlag(currentUser.uid);
-          setHasSeenPaywall(true);
           trackEvent('subscription_activated', { source: 'polar_redirect' });
         }
       })
@@ -258,26 +252,27 @@ export default function App() {
         const nextQuery = params.toString();
         const cleanedUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
         window.history.replaceState({}, '', cleanedUrl);
+        setIsVerifyingCheckout(false);
       });
   }, [authReady, currentUser]);
 
-  // Listen to Firebase Auth state & hydrate profile from Firestore
+  // Listen to Firebase Auth state & hydrate profile + subscription status
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (!user) {
         setHasCompletedVideoGate(false);
-        setHasSeenPaywall(false);
-        forcePaywallRef.current = false;
-        setForcePaywallGate(false);
         setSubscriptionStatus(null);
+        setSubscriptionResolved(false);
+        isCreatingOnboardingAccountRef.current = false;
         setAuthReady(true);
         return;
       }
 
+      setSubscriptionResolved(false);
       try {
         const remoteProfile = await loadUserProfile(user.uid);
-        if (remoteProfile && !forcePaywallRef.current) {
+        if (remoteProfile && !isCreatingOnboardingAccountRef.current) {
           setPlayerProfile(remoteProfile);
           setStrokeType(mapImproveFocusToStroke(remoteProfile.improveFocus));
           setDominantHand(remoteProfile.dominantHand);
@@ -292,12 +287,7 @@ export default function App() {
           hasVideoGateFlag(user.uid) ||
           loadStoredSessions().some((s) => !s.isBuiltInSample);
         setHasCompletedVideoGate(alreadyUploaded);
-        if (forcePaywallRef.current) {
-          setHasSeenPaywall(false);
-        } else {
-          setHasSeenPaywall(alreadyUploaded || hasPaywallSeenFlag(user.uid));
-        }
-        void refreshSubscription();
+        await refreshSubscription();
       } finally {
         setAuthReady(true);
       }
@@ -745,9 +735,10 @@ export default function App() {
     const timeoutId = window.setTimeout(() => controller.abort(), 45000);
 
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch('/api/coach/analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         signal: controller.signal,
         body: JSON.stringify({
           strokeType: activeSession.strokeType,
@@ -820,9 +811,10 @@ export default function App() {
     const timeoutId = window.setTimeout(() => controller.abort(), 45000);
 
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch('/api/coach/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         signal: controller.signal,
         body: JSON.stringify({
           message: text,
@@ -890,19 +882,8 @@ export default function App() {
     return createPolarPortalSession();
   }, []);
 
-  const handleSkipPaywall = useCallback(() => {
-    if (currentUser) {
-      setPaywallSeenFlag(currentUser.uid);
-    }
-    forcePaywallRef.current = false;
-    setForcePaywallGate(false);
-    setHasSeenPaywall(true);
-  }, [currentUser]);
-
   const handleOnboardingAccountCreated = useCallback(() => {
-    forcePaywallRef.current = true;
-    setForcePaywallGate(true);
-    setHasSeenPaywall(false);
+    isCreatingOnboardingAccountRef.current = true;
   }, []);
 
   const handleSignOut = async () => {
@@ -910,11 +891,11 @@ export default function App() {
     await signOutUser();
     setPlayerProfile(null);
     setHasCompletedVideoGate(false);
-    setHasSeenPaywall(false);
-    forcePaywallRef.current = false;
-    setForcePaywallGate(false);
+    isCreatingOnboardingAccountRef.current = false;
     setSubscriptionStatus(null);
+    setSubscriptionResolved(false);
     setIsEditingProfile(false);
+    setIsViewingProfile(false);
     try {
       localStorage.removeItem(PROFILE_STORAGE_KEY);
     } catch {
@@ -922,39 +903,27 @@ export default function App() {
     }
   };
 
-  // Loading gate while verifying initial Firebase Auth state
-  if (!authReady) {
+  // Loading gate while verifying initial Firebase Auth, checkout redirect, or subscription state
+  if (!authReady || isVerifyingCheckout || (currentUser && playerProfile && !subscriptionResolved)) {
     return (
       <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-6">
         <div className="text-center space-y-2">
           <div className="font-display text-2xl font-bold tracking-tight text-slate-900">
             mytennispal
           </div>
-          <p className="text-sm text-slate-600">Loading your coaching studio...</p>
+          <p className="text-sm text-slate-600">
+            {isVerifyingCheckout ? 'Verifying your membership...' : 'Loading your coaching studio...'}
+          </p>
         </div>
       </div>
     );
   }
 
-  // Sequential Gate: 1-by-1 Questions -> Account Creation -> Polar Paywall -> Upload Video
-  const showForcedPaywall = forcePaywallGate && !subscriptionStatus?.isPro;
-  const needsOnboardingGate =
-    !currentUser || !playerProfile || !hasCompletedVideoGate || isEditingProfile || showForcedPaywall;
-
-  if (needsOnboardingGate) {
-    const gateStage = isEditingProfile
-      ? 'questions'
-      : showForcedPaywall && currentUser && playerProfile
-        ? 'paywall'
-        : !currentUser || !playerProfile
-          ? 'questions'
-          : !hasSeenPaywall && !subscriptionStatus?.isPro
-            ? 'paywall'
-            : 'upload';
-
+  // Gate 1: Onboarding Questions & Account Creation
+  if (!currentUser || !playerProfile || isEditingProfile) {
     return (
       <OnboardingFlow
-        initialStage={gateStage}
+        initialStage="questions"
         initialProfile={playerProfile}
         currentUser={currentUser}
         isEditMode={isEditingProfile}
@@ -966,7 +935,6 @@ export default function App() {
         subscriptionStatus={subscriptionStatus}
         onStartCheckout={handleStartPolarCheckout}
         onRefreshSubscription={refreshSubscription}
-        onSkipPaywall={handleSkipPaywall}
         strokeType={strokeType}
         dominantHand={dominantHand}
         onChangeStrokeType={setStrokeType}
@@ -986,16 +954,48 @@ export default function App() {
     );
   }
 
-  if (isViewingPaywall && !subscriptionStatus?.isPro) {
+  // Gate 2: Mandatory Paid Membership (no free tier access)
+  if (!subscriptionStatus?.isPro) {
     return (
       <PaywallScreen
         polarConfig={polarConfig}
         subscriptionStatus={subscriptionStatus}
         onStartCheckout={handleStartPolarCheckout}
         onRefreshSubscription={refreshSubscription}
-        onClose={() => setIsViewingPaywall(false)}
-        closeLabel="Back to Studio"
+        onSignOut={handleSignOut}
         showBrandHeader
+      />
+    );
+  }
+
+  // Gate 3: Mandatory First Video Upload after payment
+  if (!hasCompletedVideoGate) {
+    return (
+      <OnboardingFlow
+        initialStage="upload"
+        initialProfile={playerProfile}
+        currentUser={currentUser}
+        onSignInGoogle={signInWithGoogle}
+        onSaveProfile={handleSaveProfile}
+        polarConfig={polarConfig}
+        subscriptionStatus={subscriptionStatus}
+        onStartCheckout={handleStartPolarCheckout}
+        onRefreshSubscription={refreshSubscription}
+        strokeType={strokeType}
+        dominantHand={dominantHand}
+        onChangeStrokeType={setStrokeType}
+        onChangeDominantHand={setDominantHand}
+        onUploadVideoFile={(file) => {
+          void processSelectedFile(file, true);
+        }}
+        webcamStream={webcamStream}
+        isRecordingWebcam={isRecordingWebcam}
+        recordingCountdown={recordingCountdown}
+        onToggleWebcam={handleToggleWebcam}
+        onStartWebcamRecording={handleStartWebcamRecording}
+        isProcessingPose={isProcessingPose}
+        progressPct={progressPct}
+        poseError={poseError}
       />
     );
   }
@@ -1014,10 +1014,6 @@ export default function App() {
       <TopBar
         activeTab={activeTab}
         isPro={Boolean(subscriptionStatus?.isPro)}
-        onOpenUpgrade={() => {
-          stopWebcam();
-          setIsViewingPaywall(true);
-        }}
         onSelectTab={(tab) => {
           if (tab !== 'analyze') stopWebcam();
           setIsViewingProfile(false);

@@ -43,7 +43,6 @@ interface OnboardingFlowProps {
   subscriptionStatus?: PolarSubscriptionStatus | null;
   onStartCheckout?: (plan: PolarPlanTier) => Promise<{ checkoutUrl: string; checkoutId: string }>;
   onRefreshSubscription?: () => Promise<PolarSubscriptionStatus | null>;
-  onSkipPaywall?: () => void;
   // Video gate controls
   strokeType: StrokeType;
   dominantHand: DominantHand;
@@ -298,7 +297,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   subscriptionStatus,
   onStartCheckout,
   onRefreshSubscription,
-  onSkipPaywall,
   strokeType,
   dominantHand: studioDominantHand,
   onChangeStrokeType,
@@ -342,14 +340,21 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
   // Sync stage when parent pushes directly to 'upload', 'paywall', or 'account'
   useEffect(() => {
-    if (initialStage === 'upload') {
+    if (initialStage === 'upload' && subscriptionStatus?.isPro) {
       setStage('upload');
     } else if (initialStage === 'paywall') {
       setStage('paywall');
     } else if (initialStage === 'account') {
       setStage('account');
     }
-  }, [initialStage]);
+  }, [initialStage, subscriptionStatus?.isPro]);
+
+  // Unlock upload automatically if subscription activates while on paywall
+  useEffect(() => {
+    if (stage === 'paywall' && subscriptionStatus?.isPro) {
+      setStage('upload');
+    }
+  }, [stage, subscriptionStatus?.isPro]);
 
   // Animate the Cal AI plan builder screen when entering 'building'
   useEffect(() => {
@@ -586,7 +591,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       const profile = buildProfile();
       await onSaveProfile(profile, signedInUser);
       trackEvent('account_created', { provider: 'google' });
-      setStage('paywall');
+      const latestSub = await onRefreshSubscription?.();
+      setStage(latestSub?.isPro ? 'upload' : 'paywall');
     } catch (err) {
       setAuthError(
         err instanceof Error
@@ -596,12 +602,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     } finally {
       setIsSubmittingAccount(false);
     }
-  };
-
-  const handleContinueFree = () => {
-    trackEvent('paywall_skipped_free');
-    onSkipPaywall?.();
-    setStage('upload');
   };
 
   const handleExistingSignIn = async () => {
@@ -1499,7 +1499,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   : currentUser
                     ? isEditMode
                       ? 'Save Updated Plan'
-                      : 'Continue to Video Upload'
+                      : subscriptionStatus?.isPro
+                        ? 'Continue to Video Upload'
+                        : 'Continue to Membership'
                     : "Let's Get Started"}
               </span>
               {!isSubmittingAccount && <ArrowRight className="w-4 h-4" aria-hidden="true" />}
@@ -1568,15 +1570,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           </div>
         )}
 
-        {/* STAGE 4B: PRO MEMBERSHIP PAYWALL */}
+        {/* STAGE 4B: PRO MEMBERSHIP PAYWALL (REQUIRED) */}
         {stage === 'paywall' && onStartCheckout && onRefreshSubscription && (
           <PaywallScreen
             polarConfig={polarConfig ?? null}
             subscriptionStatus={subscriptionStatus ?? null}
             onStartCheckout={onStartCheckout}
             onRefreshSubscription={onRefreshSubscription}
-            onClose={handleContinueFree}
-            closeLabel="Continue with Free Basic"
           />
         )}
 

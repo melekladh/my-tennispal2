@@ -168,6 +168,8 @@ interface PolarSubscriptionSnapshot {
 
 // In-memory webhook cache as an immediate hint; Polar API remains source of truth
 const webhookSubscriptionCache = new Map<string, Omit<PolarSubscriptionSnapshot, 'configured'>>();
+const verifiedProCache = new Map<string, number>();
+const VERIFIED_PRO_TTL_MS = 60_000;
 
 function getPolarEnvironment(): PolarEnvironment {
   return process.env.POLAR_SERVER === 'production' ? 'production' : 'sandbox';
@@ -286,6 +288,11 @@ async function getAuthoritativeSubscription(uid: string): Promise<PolarSubscript
         cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
         hasCustomerRecord: true,
       });
+      if (snapshot.isPro) {
+        verifiedProCache.set(uid, Date.now());
+      } else {
+        verifiedProCache.delete(uid);
+      }
       return snapshot;
     }
 
@@ -320,6 +327,45 @@ async function getAuthoritativeSubscription(uid: string): Promise<PolarSubscript
       };
     }
     throw err;
+  }
+}
+
+async function requireActiveSubscription(
+  req: Request,
+  res: Response,
+): Promise<AuthenticatedUser | null> {
+  const user = await requireFirebaseUser(req, res);
+  if (!user) return null;
+
+  const cachedVerifiedAt = verifiedProCache.get(user.uid);
+  if (cachedVerifiedAt && Date.now() - cachedVerifiedAt < VERIFIED_PRO_TTL_MS) {
+    return user;
+  }
+
+  const webhookCached = webhookSubscriptionCache.get(user.uid);
+  if (webhookCached?.isPro) {
+    verifiedProCache.set(user.uid, Date.now());
+    return user;
+  }
+
+  const cfg = getPolarConfigState();
+  if (!cfg.hasToken) {
+    res.status(503).json({ error: 'Membership verification is not configured.' });
+    return null;
+  }
+
+  try {
+    const snapshot = await getAuthoritativeSubscription(user.uid);
+    if (!snapshot.isPro) {
+      res.status(402).json({ error: 'An active paid membership is required to access AI coaching.' });
+      return null;
+    }
+    return user;
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Unable to verify active membership.',
+    });
+    return null;
   }
 }
 
@@ -380,6 +426,11 @@ async function createServer() {
             cancelAtPeriodEnd: sub.cancel_at_period_end,
             hasCustomerRecord: true,
           });
+          if (isPro) {
+            verifiedProCache.set(externalId, Date.now());
+          } else {
+            verifiedProCache.delete(externalId);
+          }
         }
       } else if (event.type === 'customer.state_changed') {
         const state = event.data;
@@ -587,6 +638,8 @@ async function createServer() {
   });
 
   app.post('/api/coach/analyze', async (req, res) => {
+    const user = await requireActiveSubscription(req, res);
+    if (!user) return;
     try {
       const {
         strokeType,
@@ -731,6 +784,8 @@ Instructions:
   });
 
   app.post('/api/coach/compare', async (req, res) => {
+    const user = await requireActiveSubscription(req, res);
+    if (!user) return;
     try {
       const { beforeSession, afterSession } = req.body ?? {};
       if (!beforeSession?.summary || !afterSession?.summary) {
@@ -826,6 +881,8 @@ Compare the exact biomechanical shifts between Session A and Session B. Evaluate
   });
 
   app.post('/api/coach/chat', async (req, res) => {
+    const user = await requireActiveSubscription(req, res);
+    if (!user) return;
     try {
       const { message, history, sessionContext, playerProfile } = req.body ?? {};
       if (!message || typeof message !== 'string') {

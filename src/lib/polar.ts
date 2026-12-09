@@ -38,7 +38,7 @@ export interface PolarVerifyResult {
   subscription: PolarSubscriptionStatus;
 }
 
-async function getAuthHeaders(): Promise<Record<string, string>> {
+export async function getAuthHeaders(): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('Please sign in with Google first.');

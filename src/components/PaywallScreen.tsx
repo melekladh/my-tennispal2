@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CreditCard, ExternalLink, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CreditCard, ExternalLink, LogOut, RefreshCw } from 'lucide-react';
 import type { PolarPlanTier, PolarPublicConfig, PolarSubscriptionStatus } from '../lib/polar';
 
 interface PaywallScreenProps {
@@ -7,7 +7,8 @@ interface PaywallScreenProps {
   subscriptionStatus: PolarSubscriptionStatus | null;
   onStartCheckout: (plan: PolarPlanTier) => Promise<{ checkoutUrl: string; checkoutId: string }>;
   onRefreshSubscription: () => Promise<PolarSubscriptionStatus | null>;
-  onClose: () => void;
+  onClose?: () => void;
+  onSignOut?: () => void;
   closeLabel?: string;
   showBrandHeader?: boolean;
 }
@@ -18,7 +19,8 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   onStartCheckout,
   onRefreshSubscription,
   onClose,
-  closeLabel = 'Continue with Free Basic',
+  onSignOut,
+  closeLabel = 'Back',
   showBrandHeader = false,
 }) => {
   const [selectedPlan, setSelectedPlan] = useState<PolarPlanTier>('annual');
@@ -61,7 +63,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
     try {
       const updated = await onRefreshSubscription();
       if (updated?.isPro) {
-        onClose();
+        onClose?.();
       } else {
         setBillingError(
           'Subscription is not active yet. Complete payment in checkout and tap Check Payment Status again.',
@@ -84,14 +86,25 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             <span className="font-display text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap">
               mytennispal
             </span>
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950 whitespace-nowrap"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Back to Studio</span>
-            </button>
+            {onClose ? (
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950 whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{closeLabel}</span>
+              </button>
+            ) : onSignOut ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950 whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sign Out</span>
+              </button>
+            ) : null}
           </div>
         </header>
       )}
@@ -219,7 +232,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-3">
               <div className="text-xs font-semibold text-blue-950">Checkout Ready</div>
               <p className="text-xs text-blue-800 leading-relaxed">
-                Open checkout in a new tab to finish payment, then return here to verify your Pro
+                Open checkout in a new tab to finish payment, then return here to verify your
                 membership.
               </p>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -260,14 +273,16 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
 
         <div className="space-y-3 pt-2">
           {subscriptionStatus?.isPro ? (
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full h-13 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
-            >
-              <span>Continue</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
+            onClose ? (
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full h-13 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+              >
+                <span>Continue</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ) : null
           ) : (
             <>
               <button
@@ -286,10 +301,17 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
 
               <button
                 type="button"
-                onClick={onClose}
-                className="w-full py-2.5 text-xs font-medium text-slate-500 hover:text-slate-950 transition-colors"
+                disabled={isCheckingStatus}
+                onClick={handleVerifyStatus}
+                className="w-full py-2.5 text-xs font-medium text-slate-500 hover:text-slate-950 transition-colors inline-flex items-center justify-center gap-1.5"
               >
-                {closeLabel}
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isCheckingStatus ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {isCheckingStatus ? 'Checking membership...' : 'Already paid? Check Payment Status'}
+                </span>
               </button>
             </>
           )}

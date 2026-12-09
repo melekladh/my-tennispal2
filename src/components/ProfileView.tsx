@@ -226,8 +226,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </>
               ) : (
                 <>
-                  Current tier: <span className="font-semibold text-slate-900">Free Basic</span> ·
-                  Upgrade via Polar for unlimited video uploads and Before &amp; Retest comparisons.
+                  Membership status: <span className="font-semibold text-slate-900">Inactive</span> ·
+                  An active membership is required for studio access.
                 </>
               )}
             </p>
@@ -331,7 +331,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               onClick={handleCreateCheckout}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-950 hover:bg-slate-800 disabled:bg-slate-400 rounded-lg transition-colors whitespace-nowrap"
             >
-              <span>{isLoadingCheckout ? 'Creating Checkout...' : 'Upgrade with Polar'}</span>
+              <span>{isLoadingCheckout ? 'Creating Checkout...' : 'Upgrade'}</span>
             </button>
           </div>
         )}
