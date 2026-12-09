@@ -35,6 +35,7 @@ interface OnboardingFlowProps {
   currentUser: User | null;
   isEditMode?: boolean;
   onCancelEdit?: () => void;
+  onBackToLanding?: () => void;
   onSignInGoogle: () => Promise<User>;
   onSaveProfile: (profile: PlayerProfile, user: User) => Promise<void>;
   onAccountCreated?: () => void;
@@ -290,6 +291,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   currentUser,
   isEditMode = false,
   onCancelEdit,
+  onBackToLanding,
   onSignInGoogle,
   onSaveProfile,
   onAccountCreated,
@@ -545,6 +547,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       setFlowPos(FLOW_NODES.length - 1);
       return;
     }
+    if (stage === 'welcome' && onBackToLanding) {
+      onBackToLanding();
+      return;
+    }
     if (stage === 'questions') {
       if (flowPos > 0) {
         setFlowPos((p) => p - 1);
@@ -628,9 +634,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
               : 100;
 
   const canGoBack =
-    stage === 'questions'
-      ? flowPos > 0 || (!isEditMode && !initialProfile)
-      : stage === 'plan_ready' || stage === 'account' || stage === 'paywall';
+    stage === 'welcome'
+      ? Boolean(onBackToLanding)
+      : stage === 'questions'
+        ? flowPos > 0 || (!isEditMode && !initialProfile)
+        : stage === 'plan_ready' || stage === 'account' || stage === 'paywall';
 
   const buildChecklistItems = [
     {

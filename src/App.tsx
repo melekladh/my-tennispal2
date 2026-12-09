@@ -13,6 +13,7 @@ import { HistoryView } from './components/HistoryView';
 import { ProfileView } from './components/ProfileView';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { PaywallScreen } from './components/PaywallScreen';
+import { LandingPage } from './components/landing/LandingPage';
 import { SAMPLE_PRESETS, type SamplePreset } from './data/samplesAndDrills';
 import { analyzeImageElement, analyzeVideoElement } from './lib/poseEngine';
 import { deleteVideoBlob, loadVideoBlobUrl, saveVideoBlob } from './lib/videoStorage';
@@ -141,6 +142,7 @@ export default function App() {
   const isCreatingOnboardingAccountRef = useRef(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isViewingProfile, setIsViewingProfile] = useState(false);
+  const [showOnboardingApp, setShowOnboardingApp] = useState(false);
 
   // Polar Billing State
   const [polarConfig, setPolarConfig] = useState<PolarPublicConfig | null>(null);
@@ -896,12 +898,30 @@ export default function App() {
     setSubscriptionResolved(false);
     setIsEditingProfile(false);
     setIsViewingProfile(false);
+    setShowOnboardingApp(false);
     try {
       localStorage.removeItem(PROFILE_STORAGE_KEY);
     } catch {
       // Ignore
     }
   };
+
+  // Show landing page immediately for unauthenticated visitors unless entering app or returning from checkout
+  if (
+    !currentUser &&
+    !showOnboardingApp &&
+    !isVerifyingCheckout &&
+    (!authReady ? !playerProfile : true)
+  ) {
+    return (
+      <LandingPage
+        onLaunchApp={() => {
+          setShowOnboardingApp(true);
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }}
+      />
+    );
+  }
 
   // Loading gate while verifying initial Firebase Auth, checkout redirect, or subscription state
   if (!authReady || isVerifyingCheckout || (currentUser && playerProfile && !subscriptionResolved)) {
@@ -928,6 +948,10 @@ export default function App() {
         currentUser={currentUser}
         isEditMode={isEditingProfile}
         onCancelEdit={() => setIsEditingProfile(false)}
+        onBackToLanding={() => {
+          setShowOnboardingApp(false);
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }}
         onSignInGoogle={signInWithGoogle}
         onSaveProfile={handleSaveProfile}
         onAccountCreated={handleOnboardingAccountCreated}

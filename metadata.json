@@ -1,6 +1,8 @@
 {
-  "name": "BaselineLab",
-  "description": "Biomechanical AI tennis coach combining frame-by-frame pose tracking, pro benchmark comparisons, and focused stroke correction cues.",
+  "name": "MyTennisPal",
+  "description": "Your personal AI tennis coach. Understand your performance, discover areas to improve, and take your tennis game to the next level.",
   "requestFramePermissions": ["camera"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
