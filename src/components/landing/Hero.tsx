@@ -135,34 +135,34 @@ export function Hero({ onLaunchApp }: HeroProps) {
                 <circle cx="256" cy="118" r="3.5" fill="#A5EB00" />
               </svg>
 
-              <div className="absolute top-[10%] left-[4%] rounded-xl bg-[#0B1B36]/80 backdrop-blur-md border border-white/20 px-3.5 py-2.5 shadow-lg">
-                <p className="text-[10px] font-semibold tracking-[0.08em] uppercase text-slate-300">
+              <div className="absolute top-[10%] left-[4%] rounded-2xl bg-white/[0.04] backdrop-blur-[5px] border border-white/30 px-4 py-3 shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)]">
+                <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-white/85">
                   Sweet Spot
                 </p>
-                <p className="font-mono text-lg sm:text-xl font-semibold text-white tabular-nums mt-0.5">
-                  92<span className="text-xs text-[#A5EB00] ml-0.5">%</span>
+                <p className="font-sans text-2xl sm:text-[26px] font-semibold text-white tabular-nums leading-none mt-1.5">
+                  92<span className="text-xs sm:text-sm font-medium text-white/90 ml-0.5">%</span>
                 </p>
               </div>
 
-              <div className="absolute top-[46%] left-[4%] rounded-xl bg-[#0B1B36]/80 backdrop-blur-md border border-white/20 px-3.5 py-2.5 shadow-lg">
-                <p className="text-[10px] font-semibold tracking-[0.08em] uppercase text-slate-300">
+              <div className="absolute top-[46%] left-[4%] rounded-2xl bg-white/[0.04] backdrop-blur-[5px] border border-white/30 px-4 py-3 shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)]">
+                <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-white/85">
                   Swing Consistency
                 </p>
-                <p className="font-mono text-lg sm:text-xl font-semibold text-white tabular-nums mt-0.5">
-                  88<span className="text-xs text-[#A5EB00] ml-0.5">%</span>
+                <p className="font-sans text-2xl sm:text-[26px] font-semibold text-white tabular-nums leading-none mt-1.5">
+                  88<span className="text-xs sm:text-sm font-medium text-[#A5EB00] ml-0.5">%</span>
                 </p>
               </div>
 
-              <div className="absolute inset-x-4 bottom-4 rounded-xl bg-[#0B1B36]/88 backdrop-blur-md border border-white/20 px-4 py-3 shadow-lg">
+              <div className="absolute inset-x-4 bottom-4 rounded-2xl bg-white/[0.04] backdrop-blur-[5px] border border-white/30 px-4 py-3 shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)]">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[11px] font-semibold tracking-wide uppercase text-[#A5EB00]">
                     AI Coaching Cue
                   </span>
-                  <span className="font-mono text-xs text-slate-300 tabular-nums">
+                  <span className="font-mono text-xs text-white/85 tabular-nums">
                     Peak Reach +14 cm
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-100 leading-snug mt-1">
+                <p className="text-xs sm:text-sm text-white/95 leading-snug mt-1">
                   Full upward extension at contact maximizes net clearance and downward court angle.
                 </p>
               </div>

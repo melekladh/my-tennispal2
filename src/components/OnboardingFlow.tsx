@@ -36,6 +36,7 @@ interface OnboardingFlowProps {
   isEditMode?: boolean;
   onCancelEdit?: () => void;
   onBackToLanding?: () => void;
+  onStageChange?: (stage: GateStage) => void;
   onSignInGoogle: () => Promise<User>;
   onSaveProfile: (profile: PlayerProfile, user: User) => Promise<void>;
   onAccountCreated?: () => void;
@@ -292,6 +293,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   isEditMode = false,
   onCancelEdit,
   onBackToLanding,
+  onStageChange,
   onSignInGoogle,
   onSaveProfile,
   onAccountCreated,
@@ -323,15 +325,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     }
   }, [webcamStream]);
 
-  // If starting on 'questions' for a brand-new user (not editing), start at Cal AI's signature 'welcome' hook screen
-  const resolveInitialStage = (): GateStage => {
-    if (initialStage === 'questions' && !isEditMode && !initialProfile) {
-      return 'welcome';
-    }
-    return initialStage;
-  };
-
-  const [stage, setStage] = useState<GateStage>(resolveInitialStage);
+  const [stage, setStage] = useState<GateStage>(initialStage);
   const [flowPos, setFlowPos] = useState(0); // index in FLOW_NODES
   const [validationError, setValidationError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -357,6 +351,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       setStage('upload');
     }
   }, [stage, subscriptionStatus?.isPro]);
+
+  // Notify parent router of current onboarding stage
+  useEffect(() => {
+    onStageChange?.(stage);
+  }, [stage, onStageChange]);
 
   // Animate the Cal AI plan builder screen when entering 'building'
   useEffect(() => {
@@ -554,8 +553,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     if (stage === 'questions') {
       if (flowPos > 0) {
         setFlowPos((p) => p - 1);
-      } else if (!isEditMode && !initialProfile) {
-        setStage('welcome');
+      } else if (onBackToLanding) {
+        onBackToLanding();
       }
     }
   };
@@ -637,7 +636,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     stage === 'welcome'
       ? Boolean(onBackToLanding)
       : stage === 'questions'
-        ? flowPos > 0 || (!isEditMode && !initialProfile)
+        ? flowPos > 0 || Boolean(onBackToLanding)
         : stage === 'plan_ready' || stage === 'account' || stage === 'paywall';
 
   const buildChecklistItems = [
@@ -678,9 +677,33 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
               >
                 <ChevronLeft className="w-5 h-5" aria-hidden="true" />
               </button>
+            ) : onBackToLanding ? (
+              <button
+                type="button"
+                onClick={onBackToLanding}
+                className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap cursor-pointer"
+              >
+                <span className="w-6 h-6 rounded-[6px] overflow-hidden shrink-0 inline-flex items-center justify-center">
+                  <img
+                    src="/assets/aistudio/mytennispal_8c011675.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="w-full h-full object-cover scale-[1.08]"
+                  />
+                </span>
+                <span>mytennispal</span>
+              </button>
             ) : (
-              <span className="font-display text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap">
-                mytennispal
+              <span className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap">
+                <span className="w-6 h-6 rounded-[6px] overflow-hidden shrink-0 inline-flex items-center justify-center">
+                  <img
+                    src="/assets/aistudio/mytennispal_8c011675.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="w-full h-full object-cover scale-[1.08]"
+                  />
+                </span>
+                <span>mytennispal</span>
               </span>
             )}
           </div>

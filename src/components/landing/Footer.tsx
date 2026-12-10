@@ -18,23 +18,14 @@ export function Footer({ onOpenModal, onLaunchApp }: FooterProps) {
               href="#top"
               className="inline-flex items-center gap-2.5 text-[#0B1B36] font-sans font-bold text-xl tracking-tight"
             >
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                <rect width="24" height="24" rx="5" fill="#0B1B36" />
-                <path
-                  d="M5 7.5H19M5 16.5H19M12 7.5V16.5"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.5"
-                  strokeOpacity="0.4"
+              <span className="w-7 h-7 rounded-[7px] overflow-hidden shrink-0 inline-flex items-center justify-center">
+                <img
+                  src="/assets/aistudio/mytennispal_8c011675.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="w-full h-full object-cover scale-[1.08]"
                 />
-                <circle cx="15.5" cy="12" r="3" fill="#A5EB00" />
-              </svg>
+              </span>
               <span className="font-sans font-bold text-lg sm:text-xl tracking-tight text-[#0B1B36]">
                 MyTennisPal
               </span>
@@ -140,25 +131,7 @@ export function Footer({ onOpenModal, onLaunchApp }: FooterProps) {
 
           <div className="flex items-center gap-5" aria-label="Social media">
             <a
-              href="https://x.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="MyTennisPal on X"
-              className="text-slate-500 hover:text-[#0B1B36] transition-colors"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-              </svg>
-            </a>
-
-            <a
-              href="https://instagram.com"
+              href="https://www.instagram.com/mytennispal.app/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="MyTennisPal on Instagram"
@@ -182,7 +155,7 @@ export function Footer({ onOpenModal, onLaunchApp }: FooterProps) {
             </a>
 
             <a
-              href="https://linkedin.com"
+              href="https://www.linkedin.com/company/147086593/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="MyTennisPal on LinkedIn"
@@ -202,29 +175,6 @@ export function Footer({ onOpenModal, onLaunchApp }: FooterProps) {
                 <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
                 <rect width="4" height="12" x="2" y="9" />
                 <circle cx="4" cy="4" r="2" />
-              </svg>
-            </a>
-
-            <a
-              href="https://youtube.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="MyTennisPal on YouTube"
-              className="text-slate-500 hover:text-[#0B1B36] transition-colors"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
-                <path d="m10 15 5-3-5-3v6Z" />
               </svg>
             </a>
           </div>

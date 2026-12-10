@@ -9,6 +9,7 @@ interface PaywallScreenProps {
   onRefreshSubscription: () => Promise<PolarSubscriptionStatus | null>;
   onClose?: () => void;
   onSignOut?: () => void;
+  onGoHome?: () => void;
   closeLabel?: string;
   showBrandHeader?: boolean;
 }
@@ -20,6 +21,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   onRefreshSubscription,
   onClose,
   onSignOut,
+  onGoHome,
   closeLabel = 'Back',
   showBrandHeader = false,
 }) => {
@@ -83,9 +85,35 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
       {showBrandHeader && (
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100">
           <div className="max-w-[560px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            <span className="font-display text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap">
-              mytennispal
-            </span>
+            {onGoHome ? (
+              <button
+                type="button"
+                onClick={onGoHome}
+                className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap cursor-pointer"
+              >
+                <span className="w-6 h-6 rounded-[6px] overflow-hidden shrink-0 inline-flex items-center justify-center">
+                  <img
+                    src="/assets/aistudio/mytennispal_8c011675.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="w-full h-full object-cover scale-[1.08]"
+                  />
+                </span>
+                <span>mytennispal</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap">
+                <span className="w-6 h-6 rounded-[6px] overflow-hidden shrink-0 inline-flex items-center justify-center">
+                  <img
+                    src="/assets/aistudio/mytennispal_8c011675.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="w-full h-full object-cover scale-[1.08]"
+                  />
+                </span>
+                <span>mytennispal</span>
+              </span>
+            )}
             {onClose ? (
               <button
                 type="button"

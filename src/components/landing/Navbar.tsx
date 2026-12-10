@@ -4,9 +4,16 @@ import { useState } from "react";
 interface NavbarProps {
   onOpenAbout: () => void;
   onLaunchApp: () => void;
+  onSignIn: () => void;
+  isSignedIn?: boolean;
 }
 
-export function Navbar({ onOpenAbout, onLaunchApp }: NavbarProps) {
+export function Navbar({
+  onOpenAbout,
+  onLaunchApp,
+  onSignIn,
+  isSignedIn = false,
+}: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -17,32 +24,14 @@ export function Navbar({ onOpenAbout, onLaunchApp }: NavbarProps) {
           href="#top"
           className="flex items-center gap-2.5 text-white font-sans font-bold text-lg sm:text-xl tracking-tight whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#A5EB00] rounded-sm"
         >
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0"
-          >
-            <rect
-              x="1"
-              y="1"
-              width="22"
-              height="22"
-              rx="5"
-              fill="#0E2244"
-              stroke="#FFFFFF"
-              strokeOpacity="0.25"
+          <span className="w-7 h-7 rounded-[7px] overflow-hidden shrink-0 inline-flex items-center justify-center">
+            <img
+              src="/assets/aistudio/mytennispal_8c011675.png"
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-cover scale-[1.08]"
             />
-            <path
-              d="M5 7.5H19M5 16.5H19M12 7.5V16.5"
-              stroke="#FFFFFF"
-              strokeWidth="1.4"
-              strokeOpacity="0.45"
-            />
-            <circle cx="15.5" cy="12" r="2.8" fill="#A5EB00" />
-          </svg>
+          </span>
           <span>MyTennisPal</span>
         </a>
 
@@ -78,14 +67,23 @@ export function Navbar({ onOpenAbout, onLaunchApp }: NavbarProps) {
           </button>
         </nav>
 
-        {/* Zone 3: Single Primary Outlined Action */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Sign In + Primary Outlined Action */}
+        <div className="flex items-center gap-4 shrink-0">
+          {!isSignedIn && (
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="hidden sm:inline-flex items-center text-sm font-medium text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Sign In
+            </button>
+          )}
           <button
             type="button"
             onClick={onLaunchApp}
             className="hidden sm:inline-flex items-center justify-center px-5 py-2 text-sm font-semibold text-[#A5EB00] border border-[#A5EB00] hover:bg-[#A5EB00] hover:text-[#0B1B36] rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A5EB00]"
           >
-            Get Started
+            {isSignedIn ? "Open App" : "Get Started"}
           </button>
 
           <button
@@ -134,6 +132,18 @@ export function Navbar({ onOpenAbout, onLaunchApp }: NavbarProps) {
           >
             About
           </button>
+          {!isSignedIn && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onSignIn();
+              }}
+              className="block w-full text-left py-2.5 text-sm font-medium text-slate-200 hover:text-white cursor-pointer"
+            >
+              Sign In
+            </button>
+          )}
           <div className="pt-2">
             <button
               type="button"
@@ -143,7 +153,7 @@ export function Navbar({ onOpenAbout, onLaunchApp }: NavbarProps) {
               }}
               className="flex items-center justify-center w-full px-5 py-3 text-sm font-semibold text-[#0B1B36] bg-[#A5EB00] hover:bg-[#96D600] rounded-full transition-colors cursor-pointer"
             >
-              Get Started
+              {isSignedIn ? "Open App" : "Get Started"}
             </button>
           </div>
         </div>

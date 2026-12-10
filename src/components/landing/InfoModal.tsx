@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Mail, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 
 export type ModalType = "about" | "contact" | "privacy" | "terms" | null;
@@ -9,13 +9,13 @@ interface InfoModalProps {
   onLaunchApp: () => void;
 }
 
+const CONTACT_EMAIL = "business@mytennispal.tech";
+
 export function InfoModal({
   modalType,
   onClose,
   onLaunchApp,
 }: InfoModalProps) {
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -36,25 +36,19 @@ export function InfoModal({
 
   if (!modalType) return null;
 
-  const isValidEmail = (value: string) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
+    "MyTennisPal Inquiry",
+  )}&body=${encodeURIComponent(message.trim())}`;
 
   const handleContactSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setFormError("Please enter your name.");
-      return;
-    }
-    if (!isValidEmail(email)) {
-      setFormError("Please enter a valid email address.");
-      return;
-    }
-    if (message.trim().length < 8) {
-      setFormError("Please enter a brief message (at least 8 characters).");
+    if (message.trim().length < 5) {
+      setFormError("Please enter a brief message (at least 5 characters).");
       return;
     }
     setFormError(null);
     setSubmitted(true);
+    window.location.href = mailtoHref;
   };
 
   return (
@@ -118,8 +112,14 @@ export function InfoModal({
               Get in touch with MyTennisPal
             </h2>
             <p className="text-sm text-slate-600">
-              Questions about the platform or feedback from the court? Send us a
-              note below.
+              Write your message below to email us at{" "}
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
+                className="font-medium text-[#0B1B36] underline"
+              >
+                {CONTACT_EMAIL}
+              </a>
+              .
             </p>
 
             {submitted ? (
@@ -128,17 +128,17 @@ export function InfoModal({
                   className="w-5 h-5 text-[#3D5A00] shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
-                <div className="text-sm">
+                <div className="text-sm space-y-2">
                   <p className="font-semibold text-[#0B1B36]">
-                    Message prepared
+                    Email draft opened
                   </p>
-                  <p className="text-slate-600 mt-1">
-                    Thank you, {name}. You can also reach us directly at{" "}
+                  <p className="text-slate-600">
+                    If your email app didn&apos;t open automatically, click{" "}
                     <a
-                      href="mailto:hello@mytennispal.tech"
+                      href={mailtoHref}
                       className="underline font-medium text-[#0B1B36]"
                     >
-                      hello@mytennispal.tech
+                      here to email {CONTACT_EMAIL}
                     </a>
                     .
                   </p>
@@ -148,40 +148,6 @@ export function InfoModal({
               <form onSubmit={handleContactSubmit} className="space-y-3 pt-1">
                 <div>
                   <label
-                    htmlFor="contact-name"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    Name
-                  </label>
-                  <input
-                    id="contact-name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Alex Morgan"
-                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-[#0B1B36] focus:outline-none focus:border-[#0B1B36]"
-                    required
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="contact-email"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    Email
-                  </label>
-                  <input
-                    id="contact-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-[#0B1B36] focus:outline-none focus:border-[#0B1B36]"
-                    required
-                  />
-                </div>
-                <div>
-                  <label
                     htmlFor="contact-message"
                     className="block text-xs font-medium text-slate-700 mb-1"
                   >
@@ -189,11 +155,11 @@ export function InfoModal({
                   </label>
                   <textarea
                     id="contact-message"
-                    rows={3}
+                    rows={4}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="How can we help?"
-                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-[#0B1B36] focus:outline-none focus:border-[#0B1B36]"
+                    placeholder="Write your message here..."
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-[#0B1B36] focus:outline-none focus:border-[#0B1B36]"
                     required
                   />
                 </div>
@@ -206,9 +172,10 @@ export function InfoModal({
 
                 <button
                   type="submit"
-                  className="w-full px-5 py-2.5 text-sm font-semibold text-white bg-[#0B1B36] hover:bg-[#13294E] rounded-lg transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#0B1B36] hover:bg-[#13294E] rounded-lg transition-colors cursor-pointer"
                 >
-                  Send Message
+                  <Mail className="w-4 h-4" aria-hidden="true" />
+                  <span>Send Email</span>
                 </button>
               </form>
             )}

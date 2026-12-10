@@ -1,0 +1,8 @@
+{
+  "name": "MyTennisPal",
+  "description": "Your personal AI tennis coach. Understand your performance, discover areas to improve, and take your tennis game to the next level.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

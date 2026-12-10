@@ -11,9 +11,15 @@ import { ProductShowcase } from "./ProductShowcase";
 
 interface LandingPageProps {
   onLaunchApp: () => void;
+  onSignIn: () => void;
+  isSignedIn?: boolean;
 }
 
-export function LandingPage({ onLaunchApp }: LandingPageProps) {
+export function LandingPage({
+  onLaunchApp,
+  onSignIn,
+  isSignedIn = false,
+}: LandingPageProps) {
   const [modalType, setModalType] = useState<ModalType>(null);
 
   return (
@@ -21,6 +27,8 @@ export function LandingPage({ onLaunchApp }: LandingPageProps) {
       <Navbar
         onOpenAbout={() => setModalType("about")}
         onLaunchApp={onLaunchApp}
+        onSignIn={onSignIn}
+        isSignedIn={isSignedIn}
       />
 
       <main className="flex-1">

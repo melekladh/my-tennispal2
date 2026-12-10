@@ -32,9 +32,17 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onSelectTab('analyze')}
-          className="font-display text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+          className="inline-flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
         >
-          mytennispal
+          <span className="w-7 h-7 rounded-[7px] overflow-hidden shrink-0 inline-flex items-center justify-center">
+            <img
+              src="/assets/aistudio/mytennispal_8c011675.png"
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-cover scale-[1.08]"
+            />
+          </span>
+          <span>mytennispal</span>
         </button>
 
         {/* Zone 2: Concise single-line text navigation links */}

@@ -11,8 +11,9 @@ import { CompareView } from './components/CompareView';
 import { DrillsView } from './components/DrillsView';
 import { HistoryView } from './components/HistoryView';
 import { ProfileView } from './components/ProfileView';
-import { OnboardingFlow } from './components/OnboardingFlow';
+import { OnboardingFlow, type GateStage } from './components/OnboardingFlow';
 import { PaywallScreen } from './components/PaywallScreen';
+import { SignInScreen } from './components/SignInScreen';
 import { LandingPage } from './components/landing/LandingPage';
 import { SAMPLE_PRESETS, type SamplePreset } from './data/samplesAndDrills';
 import { analyzeImageElement, analyzeVideoElement } from './lib/poseEngine';
@@ -128,10 +129,69 @@ function hasInitialCheckoutRedirect(): boolean {
   }
 }
 
+type AppRoute =
+  | '/'
+  | '/signin'
+  | '/signup'
+  | '/onboarding'
+  | '/paywall'
+  | '/upload'
+  | '/app'
+  | '/compare'
+  | '/drills'
+  | '/history'
+  | '/profile';
+
+function normalizeRoute(pathname: string): AppRoute {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  switch (clean) {
+    case '/':
+      return '/';
+    case '/signin':
+    case '/login':
+      return '/signin';
+    case '/signup':
+    case '/register':
+      return '/signup';
+    case '/onboarding':
+      return '/onboarding';
+    case '/paywall':
+    case '/pricing':
+      return '/paywall';
+    case '/upload':
+      return '/upload';
+    case '/app':
+    case '/analyze':
+    case '/studio':
+      return '/app';
+    case '/compare':
+      return '/compare';
+    case '/drills':
+      return '/drills';
+    case '/history':
+      return '/history';
+    case '/profile':
+      return '/profile';
+    default:
+      return '/';
+  }
+}
+
+function getInitialTabFromRoute(route: AppRoute): NavTab {
+  if (route === '/compare' || route === '/drills' || route === '/history') {
+    return route.slice(1) as NavTab;
+  }
+  return 'analyze';
+}
+
 export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const webcamTimerRef = useRef<number | null>(null);
+
+  const [currentRoute, setCurrentRoute] = useState<AppRoute>(() =>
+    normalizeRoute(window.location.pathname),
+  );
 
   // Firebase Auth & Firestore Onboarding Gate State
   const [authReady, setAuthReady] = useState(false);
@@ -141,14 +201,17 @@ export default function App() {
   const [isVerifyingCheckout, setIsVerifyingCheckout] = useState(hasInitialCheckoutRedirect);
   const isCreatingOnboardingAccountRef = useRef(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
-  const [isViewingProfile, setIsViewingProfile] = useState(false);
-  const [showOnboardingApp, setShowOnboardingApp] = useState(false);
+  const [isViewingProfile, setIsViewingProfile] = useState(
+    () => normalizeRoute(window.location.pathname) === '/profile',
+  );
 
   // Polar Billing State
   const [polarConfig, setPolarConfig] = useState<PolarPublicConfig | null>(null);
   const [subscriptionStatus, setSubscriptionStatus] = useState<PolarSubscriptionStatus | null>(null);
 
-  const [activeTab, setActiveTab] = useState<NavTab>('analyze');
+  const [activeTab, setActiveTab] = useState<NavTab>(() =>
+    getInitialTabFromRoute(normalizeRoute(window.location.pathname)),
+  );
   const [sessions, setSessions] = useState<StrokeSession[]>(() => loadStoredSessions());
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
     const stored = loadStoredSessions();
@@ -225,6 +288,36 @@ export default function App() {
     return () => window.removeEventListener('focus', onFocus);
   }, [refreshSubscription]);
 
+  const navigateTo = useCallback((route: AppRoute, replace = false) => {
+    setCurrentRoute((prev) => (prev === route ? prev : route));
+    if (window.location.pathname !== route || window.location.search) {
+      if (replace) {
+        window.history.replaceState({}, '', route);
+      } else {
+        window.history.pushState({}, '', route);
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = normalizeRoute(window.location.pathname);
+      setCurrentRoute(next);
+      if (next === '/app') {
+        setIsViewingProfile(false);
+        setActiveTab('analyze');
+      } else if (next === '/compare' || next === '/drills' || next === '/history') {
+        setIsViewingProfile(false);
+        setActiveTab(next.slice(1) as NavTab);
+      } else if (next === '/profile') {
+        setIsViewingProfile(true);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   // Verify ?checkout_id=... when returning directly from Polar Checkout redirect
   useEffect(() => {
     if (!authReady) return;
@@ -236,27 +329,32 @@ export default function App() {
     }
     if (!currentUser) {
       setIsVerifyingCheckout(false);
+      navigateTo('/signin', true);
       return;
     }
 
     setIsVerifyingCheckout(true);
+    let verifiedPro = false;
     void verifyPolarCheckout(checkoutId)
       .then((res) => {
         setSubscriptionStatus(res.subscription);
         setSubscriptionResolved(true);
-        if (res.verified || res.subscription.isPro) {
+        verifiedPro = Boolean(res.verified || res.subscription.isPro);
+        if (verifiedPro) {
           trackEvent('subscription_activated', { source: 'polar_redirect' });
         }
       })
       .catch(() => undefined)
       .finally(() => {
-        params.delete('checkout_id');
-        const nextQuery = params.toString();
-        const cleanedUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
-        window.history.replaceState({}, '', cleanedUrl);
         setIsVerifyingCheckout(false);
+        const dest: AppRoute = verifiedPro
+          ? hasCompletedVideoGate
+            ? '/app'
+            : '/upload'
+          : '/paywall';
+        navigateTo(dest, true);
       });
-  }, [authReady, currentUser]);
+  }, [authReady, currentUser, hasCompletedVideoGate, navigateTo]);
 
   // Listen to Firebase Auth state & hydrate profile + subscription status
   useEffect(() => {
@@ -534,6 +632,9 @@ export default function App() {
         setVideoGateFlag(currentUser.uid);
         setHasCompletedVideoGate(true);
         syncSessionToFirestore(newSession);
+        if (currentRoute === '/upload') {
+          navigateTo('/app', true);
+        }
       }
       trackEvent('stroke_analyzed', {
         source: title.startsWith('Camera Capture') ? 'webcam' : 'upload_video',
@@ -888,6 +989,103 @@ export default function App() {
     isCreatingOnboardingAccountRef.current = true;
   }, []);
 
+  const resolveTargetAppRoute = useCallback((): AppRoute => {
+    if (!currentUser || !playerProfile) return '/onboarding';
+    if (!subscriptionStatus?.isPro) return '/paywall';
+    if (!hasCompletedVideoGate) return '/upload';
+    return '/app';
+  }, [currentUser, playerProfile, subscriptionStatus?.isPro, hasCompletedVideoGate]);
+
+  // Keep protected routes & auth routes in sync with actual auth/gate state
+  useEffect(() => {
+    if (!authReady || isVerifyingCheckout) return;
+    if (currentUser && playerProfile && !subscriptionResolved) return;
+
+    if (currentRoute === '/') return;
+
+    if (currentRoute === '/signin') {
+      if (currentUser) {
+        navigateTo(resolveTargetAppRoute(), true);
+      }
+      return;
+    }
+
+    if (currentRoute === '/onboarding' || currentRoute === '/signup') {
+      if (
+        currentUser &&
+        playerProfile &&
+        !isEditingProfile &&
+        !isCreatingOnboardingAccountRef.current
+      ) {
+        navigateTo(resolveTargetAppRoute(), true);
+      }
+      return;
+    }
+
+    if (currentRoute === '/paywall') {
+      if (!currentUser) {
+        navigateTo('/signin', true);
+      } else if (!playerProfile) {
+        navigateTo('/onboarding', true);
+      } else if (subscriptionStatus?.isPro) {
+        navigateTo(hasCompletedVideoGate ? '/app' : '/upload', true);
+      }
+      return;
+    }
+
+    if (currentRoute === '/upload') {
+      if (!currentUser) {
+        navigateTo('/signin', true);
+      } else if (!playerProfile) {
+        navigateTo('/onboarding', true);
+      } else if (!subscriptionStatus?.isPro) {
+        navigateTo('/paywall', true);
+      } else if (hasCompletedVideoGate) {
+        navigateTo('/app', true);
+      }
+      return;
+    }
+
+    // Studio routes: /app, /compare, /drills, /history, /profile
+    if (!currentUser) {
+      navigateTo('/signin', true);
+    } else if (!playerProfile) {
+      navigateTo('/onboarding', true);
+    } else if (!subscriptionStatus?.isPro) {
+      navigateTo('/paywall', true);
+    } else if (!hasCompletedVideoGate) {
+      navigateTo('/upload', true);
+    }
+  }, [
+    authReady,
+    isVerifyingCheckout,
+    currentUser,
+    playerProfile,
+    subscriptionResolved,
+    subscriptionStatus?.isPro,
+    hasCompletedVideoGate,
+    currentRoute,
+    isEditingProfile,
+    navigateTo,
+    resolveTargetAppRoute,
+  ]);
+
+  const handleOnboardingStageChange = useCallback(
+    (stage: GateStage) => {
+      if (isEditingProfile) return;
+      if (stage === 'account') {
+        navigateTo('/signup', true);
+      } else if (stage === 'paywall') {
+        navigateTo('/paywall', true);
+      } else if (stage === 'upload') {
+        navigateTo('/upload', true);
+      } else if (stage === 'questions' || stage === 'building' || stage === 'plan_ready') {
+        navigateTo('/onboarding', true);
+      }
+    },
+    [isEditingProfile, navigateTo],
+  );
+
   const handleSignOut = async () => {
     stopWebcam();
     await signOutUser();
@@ -898,7 +1096,7 @@ export default function App() {
     setSubscriptionResolved(false);
     setIsEditingProfile(false);
     setIsViewingProfile(false);
-    setShowOnboardingApp(false);
+    navigateTo('/', true);
     try {
       localStorage.removeItem(PROFILE_STORAGE_KEY);
     } catch {
@@ -906,18 +1104,18 @@ export default function App() {
     }
   };
 
-  // Show landing page immediately for unauthenticated visitors unless entering app or returning from checkout
-  if (
-    !currentUser &&
-    !showOnboardingApp &&
-    !isVerifyingCheckout &&
-    (!authReady ? !playerProfile : true)
-  ) {
+  // Route: / (Landing Page)
+  if (currentRoute === '/' && !isVerifyingCheckout) {
     return (
       <LandingPage
+        isSignedIn={Boolean(currentUser)}
+        onSignIn={() => navigateTo('/signin')}
         onLaunchApp={() => {
-          setShowOnboardingApp(true);
-          window.scrollTo({ top: 0, behavior: 'auto' });
+          if (currentUser) {
+            navigateTo(resolveTargetAppRoute());
+          } else {
+            navigateTo('/onboarding');
+          }
         }}
       />
     );
@@ -939,7 +1137,18 @@ export default function App() {
     );
   }
 
-  // Gate 1: Onboarding Questions & Account Creation
+  // Route: /signin
+  if (currentRoute === '/signin' && !currentUser) {
+    return (
+      <SignInScreen
+        onSignInGoogle={signInWithGoogle}
+        onNavigateOnboarding={() => navigateTo('/onboarding')}
+        onGoHome={() => navigateTo('/')}
+      />
+    );
+  }
+
+  // Gate 1 / Routes: /onboarding, /signup (or editing profile inside studio)
   if (!currentUser || !playerProfile || isEditingProfile) {
     return (
       <OnboardingFlow
@@ -948,10 +1157,8 @@ export default function App() {
         currentUser={currentUser}
         isEditMode={isEditingProfile}
         onCancelEdit={() => setIsEditingProfile(false)}
-        onBackToLanding={() => {
-          setShowOnboardingApp(false);
-          window.scrollTo({ top: 0, behavior: 'auto' });
-        }}
+        onBackToLanding={() => navigateTo('/')}
+        onStageChange={handleOnboardingStageChange}
         onSignInGoogle={signInWithGoogle}
         onSaveProfile={handleSaveProfile}
         onAccountCreated={handleOnboardingAccountCreated}
@@ -978,7 +1185,7 @@ export default function App() {
     );
   }
 
-  // Gate 2: Mandatory Paid Membership (no free tier access)
+  // Gate 2 / Route: /paywall
   if (!subscriptionStatus?.isPro) {
     return (
       <PaywallScreen
@@ -987,18 +1194,20 @@ export default function App() {
         onStartCheckout={handleStartPolarCheckout}
         onRefreshSubscription={refreshSubscription}
         onSignOut={handleSignOut}
+        onGoHome={() => navigateTo('/')}
         showBrandHeader
       />
     );
   }
 
-  // Gate 3: Mandatory First Video Upload after payment
+  // Gate 3 / Route: /upload
   if (!hasCompletedVideoGate) {
     return (
       <OnboardingFlow
         initialStage="upload"
         initialProfile={playerProfile}
         currentUser={currentUser}
+        onBackToLanding={() => navigateTo('/')}
         onSignInGoogle={signInWithGoogle}
         onSaveProfile={handleSaveProfile}
         polarConfig={polarConfig}
@@ -1042,6 +1251,7 @@ export default function App() {
           if (tab !== 'analyze') stopWebcam();
           setIsViewingProfile(false);
           setActiveTab(tab);
+          navigateTo(tab === 'analyze' ? '/app' : (`/${tab}` as AppRoute));
           trackEvent('tab_changed', { tab });
         }}
         onTriggerUpload={() => fileInputRef.current?.click()}
@@ -1316,11 +1526,13 @@ export default function App() {
           if (tab !== 'analyze') stopWebcam();
           setIsViewingProfile(false);
           setActiveTab(tab);
+          navigateTo(tab === 'analyze' ? '/app' : (`/${tab}` as AppRoute));
           trackEvent('tab_changed', { tab, source: 'bottom_nav' });
         }}
         onSelectProfile={() => {
           stopWebcam();
           setIsViewingProfile(true);
+          navigateTo('/profile');
           trackEvent('tab_changed', { tab: 'profile', source: 'bottom_nav' });
         }}
         onTriggerUpload={() => fileInputRef.current?.click()}
